@@ -561,10 +561,9 @@
             }
 
             if (step.type === 'unknown') {
-                // Unknowns diluted 10x: Sample + Buffer
+                // Unknowns -> Pure (Undiluted)
                 return [
-                    { id: `well-${step.roundRow}${colIndex}`, off: -5, type: 'unknown', side: 'Both' },
-                    { id: `well-BF${colIndex}`, off: 5, type: 'buffer', side: 'Both' }
+                    { id: `well-${step.roundRow}${colIndex}`, off: 0, type: 'unknown', side: 'Both' }
                 ];
             }
 
@@ -624,10 +623,9 @@
                 ];
             }
              if (step.type === 'unknown') {
-                // Unknowns -> Diluted 10x
+                // Unknowns -> Pure
                 return [
-                    { id: `well-${step.roundRow}${colIndex}`, off: -5, type: 'unknown', side: 'Both' },
-                    { id: `well-BF${colIndex}`, off: 5, type: 'buffer', side: 'Both' }
+                    { id: `well-${step.roundRow}${colIndex}`, off: 0, type: 'unknown', side: 'Both' }
                 ];
             }
 
@@ -803,15 +801,11 @@
             await new Promise(r => setTimeout(r, 100));
 
             // 4. Mixing / Delivery
-            // BOTH Standards and Unknowns now trigger mixing (dilution)
-            const isDilutionStep = (step.type === 'standard' || step.type === 'unknown');
+            // Only Standards use dilution animation
+            const isDilutionStep = (step.type === 'standard');
 
             if (isDilutionStep) {
-                // UPDATE: Logic for 10-point standard curve (3-fold) vs single 1:10 unknown
-                const isCurve = (step.type === 'standard');
-                const loopCount = isCurve ? 10 : 1; 
-                const dilutionText = isCurve ? '10-point 3-fold dilution series' : '1:10 Dilution';
-                
+                const dilutionText = '10-point 3-fold dilution series';
                 logPanel.innerHTML = `Action: ${step.label}<br>Simulating ${dilutionText}...`;
                 drops.forEach(d => { if(d.element) d.element.remove(); });
                 
@@ -822,22 +816,19 @@
                     const sR = document.getElementById(`s-${col}-R`); 
                     const endL = getLocalCoords(sL);
                     const endR = getLocalCoords(sR);
-                    const baseColor = (appMode === 'CMD') ? 
-                        (step.type === 'standard' ? colorsCMD['STANDARD'] : colorsCMD['UNKNOWN']) : 
-                        (step.type === 'standard' ? colorsSTV['STANDARD'] : colorsSTV['UNKNOWN']); 
+                    const baseColor = (appMode === 'CMD') ? colorsCMD['STANDARD'] : colorsSTV['STANDARD']; 
                     
                     const dilutionDrops = [];
                     // Create drops for mixing loop
-                    for(let i=0; i<loopCount; i++) {
+                    for(let i=0; i<10; i++) {
                         const d = createDrop(mixer, baseColor, 0);
-                        // Jitter position to keep 10 drops visible but clustered
                         const jitterY = (i % 2 === 0) ? -10 + (i*2) : 10 - (i*2);
                         d.style.top = (center.y + jitterY - 7) + 'px';
                         d.style.opacity = (0.3 + (i * 0.1)); 
                         dilutionDrops.push(d);
                     }
                     
-                    for(let i=0; i<loopCount; i++) {
+                    for(let i=0; i<10; i++) {
                         const dSrc = dilutionDrops[i];
                         const dL = createDrop(mixer, baseColor, 0); dL.style.opacity = dSrc.style.opacity;
                         const dR = createDrop(mixer, baseColor, 0); dR.style.opacity = dSrc.style.opacity;
@@ -854,14 +845,13 @@
                                 sR.style.backgroundColor = baseColor; sR.style.opacity = (0.2 + (i * 0.1)); dR.remove();
                             })
                         ]);
-                        // Slight delay between drops
                         await new Promise(r => setTimeout(r, 100));
                     }
                 });
                 await Promise.all(dilutionPromises);
             } 
             else {
-                // STANDARD DELIVERY (Reagents)
+                // STANDARD DELIVERY (Reagents & Unknowns)
                 const mixPromises = activeColumns.map(async (col) => { 
                     const colDrops = drops.filter(d => d.targetCol === col && d.element);
                     if(colDrops.length === 0) return;
